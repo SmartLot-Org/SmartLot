@@ -17,3 +17,16 @@ test('servicio empresarial limita el contrato y conserva el de reservas propias'
   assert.doesNotMatch(enterprise, /metadata|unit_price|items|orderId|test:/);
   assert.match(service, /post\('\/api\/payments\/preference', \{ idReserva \}\)/);
 });
+test('cancelacion de orden pendiente confirma, envia solo consumos y recarga la cuenta', () => {
+  assert.match(view, /const handleCancelar = async \(cuenta\)/);
+  assert.match(view, /filter\(\(m\) => m.requiereRegularizacion\)/);
+  assert.match(view, /PagosCancelarOrdenesEmpresariales\(consumosIds\)/);
+  assert.match(view, /showCancelButton: true/);
+  assert.match(view, /setReintento\(\(n\) => n \+ 1\)/);
+  assert.doesNotMatch(view, /PagosCancelarOrdenesEmpresariales\([^)]*(amount|monto|importe)/);
+});
+test('servicio de cancelacion usa la ruta del backend y no envia importes', () => {
+  const cancelacion = service.slice(service.indexOf('const PagosCancelarOrdenesEmpresariales'), service.indexOf('const PagosBuscar'));
+  assert.match(cancelacion, /post\('\/api\/payments\/ordenes-empresariales\/cancelar', \{ consumosIds \}/);
+  assert.doesNotMatch(cancelacion, /amount|monto|importe|unit_price|items|orderId/);
+});

@@ -58,7 +58,6 @@ const SuperadminGestionGarages = lazy(() => import("./vistasSuperadmin/superadmi
 const SuperadminConflictos = lazy(() => import("./vistasSuperadmin/superadmin_conflictos"));
 const SuperadminReservas = lazy(() => import("./vistasSuperadmin/superadmin_reservas"));
 const SuperadminCache = lazy(() => import("./vistasSuperadmin/superadmin_cache"));
-const SuperadminPagosTest = lazy(() => import("./vistasSuperadmin/superadmin_pagos_test"));
 const SuperadminEmailTemplates = lazy(() => import("./vistasSuperadmin/superadmin_email_templates"));
 const ConfirmarSolicitud = lazy(() => import("./vistasSuperadmin/ConfirmarSolicitud"));
 
@@ -296,11 +295,6 @@ function AppRoutes() {
         <Route path="/superadmin/cache" element={
           <ProtectedRoute allowedRoles={[4]} usuario={usuario}>
             <SuperadminCache />
-          </ProtectedRoute>
-        } />
-        <Route path="/superadmin/pagos-test" element={
-          <ProtectedRoute allowedRoles={[4]} usuario={usuario}>
-            <SuperadminPagosTest />
           </ProtectedRoute>
         } />
         <Route path="/superadmin/email-templates" element={

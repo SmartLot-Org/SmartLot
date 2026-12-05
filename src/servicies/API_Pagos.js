@@ -1,5 +1,4 @@
 import apiClient from './apiClient';
-import { invalidateByPrefix } from '../cache/cacheStore';
 
 const logApiError = (error) => {
     if (import.meta.env.DEV) {
@@ -58,6 +57,18 @@ const PagosVerificar = async (paymentId, contexto = {}) => {
     }
 };
 
+// Libera los consumos de órdenes empresariales que nunca se pagaron. El servidor decide el
+// alcance y libera la orden completa; el cliente solo indica los consumos de la cuenta.
+const PagosCancelarOrdenesEmpresariales = async (consumosIds) => {
+    try {
+        const response = await apiClient.post('/api/payments/ordenes-empresariales/cancelar', { consumosIds }, { _skipToast: true });
+        return { respuesta: true, datos: response.data };
+    } catch (error) {
+        logApiError(error);
+        return { respuesta: false, datos: error.response?.data || { message: error.message }, status: error.response?.status || 0 };
+    }
+};
+
 const PagosBuscar = async (filtros = {}) => {
 
     let returnObject = { respuesta: false, datos: null };
@@ -94,61 +105,10 @@ const PagosBuscar = async (filtros = {}) => {
     }
 };
 
-const PagosReembolsar = async (paymentId, amount, motivo) => {
-
-    let returnObject = { respuesta: false, datos: null };
-
-    try {
-
-        const body = {};
-
-        if (amount !== undefined && amount !== null && amount !== '') body.amount = amount;
-        if (motivo) body.motivo = motivo;
-
-        const response = await apiClient.post('/api/payments/' + paymentId + '/refund', body);
-
-        returnObject.respuesta = true;
-        returnObject.datos = response.data;
-        invalidateByPrefix('pagos:');
-
-        return returnObject;
-
-    } catch (error) {
-
-        logApiError(error);
-        returnObject.datos = error.response?.data || { message: error.message };
-        returnObject.status = error.response?.status || 0;
-        return returnObject;
-    }
-};
-
-const PagosWebhookEventos = async () => {
-
-    let returnObject = { respuesta: false, datos: [] };
-
-    try {
-
-        const response = await apiClient.get('/api/payments/webhook-events', { _skipToast: true });
-
-        returnObject.respuesta = true;
-        returnObject.datos = response.data?.eventos || response.data || [];
-
-        return returnObject;
-
-    } catch (error) {
-
-        logApiError(error);
-        returnObject.datos = error.response?.data || { message: error.message };
-        returnObject.status = error.response?.status || 0;
-        return returnObject;
-    }
-};
-
 export {
     PagosCrearPreferencia,
     PagosCrearPreferenciaReserva,
     PagosVerificar,
     PagosBuscar,
-    PagosReembolsar,
-    PagosWebhookEventos
+    PagosCancelarOrdenesEmpresariales
 };

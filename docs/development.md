@@ -27,7 +27,7 @@ Definidas en `.env` (ignorado por git); plantilla en `.env.example`. Todas requi
 | Variable | Obligatoria | Descripción |
 |---|---|---|
 | `VITE_API_URL` | Solo producción | URL HTTPS del backend. En DEV se usa el proxy. |
-| `VITE_MP_PUBLIC_KEY` | Para pagos | Clave pública de Mercado Pago (pantallas de pago y pagos-test). |
+| `VITE_MP_PUBLIC_KEY` | Para pagos | Clave pública de Mercado Pago (pantallas de pago). |
 | `VITE_FRONTEND_URL` | Para emails | URL pública del frontend usada al armar plantillas de email. |
 | `VITE_GOOGLE_MAPS_FRONTEND_KEY` | Para mapas | API key de Google Maps (restringir por dominio). |
 

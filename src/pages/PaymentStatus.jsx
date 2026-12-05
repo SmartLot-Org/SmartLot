@@ -18,6 +18,25 @@ import {
 import Swal from "sweetalert2";
 import { PagosBuscar, PagosVerificar } from "../servicies/API_Pagos";
 import { ReservasGetById, ReservasLiberarRetencion } from "../servicies/API_Reserva";
+import { useAuth } from "../contexts/useAuth";
+import { ROLE_NAMES, getUserHomeRoute, userHasRole } from "../helpers/roles";
+
+// Con el pago aprobado, la reserva se confirma por webhook o por /verificar.
+// Si todavía no figura confirmada, se vuelve a consultar un número acotado de veces.
+const INTERVALO_CONSULTA_RESERVA_MS = 4000;
+const MAX_CONSULTAS_RESERVA = 8;
+
+const ETIQUETAS_ESTADO = {
+  approved: "Aprobado",
+  pending: "Pendiente",
+  in_process: "En proceso",
+  authorized: "Autorizado",
+  rejected: "Rechazado",
+  cancelled: "Cancelado",
+  refunded: "Reembolsado",
+  partially_refunded: "Reembolso parcial",
+  charged_back: "Contracargo",
+};
 
 const formatearImporte = (importe) =>
   new Intl.NumberFormat("es-AR", {
@@ -40,11 +59,11 @@ const formatearFecha = (iso) => {
 };
 
 const estadoClase = (estado) =>
-  String(estado || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll(" ", "-");
+  String(estado || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll(" ", "-").replaceAll("_", "-");
 
 function EstadoBadge({ estado }) {
-  const texto = estado || "desconocido";
-  return <span className={`mpt-badge mpt-badge--${estadoClase(texto)}`}>{texto}</span>;
+  const texto = Object.hasOwn(ETIQUETAS_ESTADO, estado) ? ETIQUETAS_ESTADO[estado] : estado || "Desconocido";
+  return <span className={`mpt-badge mpt-badge--${estadoClase(estado)}`}>{texto}</span>;
 }
 
 function copiar(texto) {
@@ -76,6 +95,9 @@ export default function PaymentStatus() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  // Parámetros de la URL, búsqueda manual y respuesta cruda: herramientas de soporte, solo para superadmin.
+  const esSuperadmin = userHasRole(usuario, ROLE_NAMES.SUPERADMIN);
 
   const params = useMemo(() => extraerParams(searchParams), [searchParams]);
   const ruta = location.pathname; // /payment/success | /failure | /pending
@@ -89,6 +111,8 @@ export default function PaymentStatus() {
   const [verificandoReserva, setVerificandoReserva] = useState(false);
   const [error, setError] = useState(null);
   const [intentoExterno, setIntentoExterno] = useState(false);
+  const [versionReserva, setVersionReserva] = useState(0);
+  const [reservaSinConfirmar, setReservaSinConfirmar] = useState(false);
 
   const [manualPaymentId, setManualPaymentId] = useState("");
   const [manualOrderId, setManualOrderId] = useState(() => {
@@ -120,7 +144,9 @@ export default function PaymentStatus() {
     if (!pid) return;
     // Si parece merchant_order/otro, avisar
     if (pid.includes(';') || (pid.includes('T') && pid.includes('UTC'))) {
-      setError({ tipo: "api", mensaje: `El valor "${pid.slice(0, 40)}" no es un payment_id válido. Usa el Order ID para buscar.`, hint: "Copia el Order ID (TEST-...) y usa 'Buscar por Order ID'. El payment_id es numérico del comprobante." });
+      setError(esSuperadmin
+        ? { tipo: "api", mensaje: `El valor "${pid.slice(0, 40)}" no es un payment_id válido. Usa el Order ID para buscar.`, hint: "Copia el Order ID (TEST-...) y usa 'Buscar por Order ID'. El payment_id es numérico del comprobante." }
+        : { tipo: "api", mensaje: "No pudimos identificar tu pago en Mercado Pago.", hint: "Revisá tus reservas en unos minutos: si el pago se acreditó, aparecerá allí." });
       if (fallbackExternalRef) fetchByExternalReference(fallbackExternalRef);
       return;
     }
@@ -145,12 +171,17 @@ export default function PaymentStatus() {
         return;
       }
       if ((status === 404 || code === 'payment_not_found' || code === 'invalid_payment_id') && fallbackExternalRef) {
-        setError({ tipo: "api", mensaje: `${msg}. Intentando por Order ID ${fallbackExternalRef}...`, detalle: JSON.stringify(res.datos, null, 2) });
+        setError({ tipo: "api", mensaje: esSuperadmin ? `${msg}. Intentando por Order ID ${fallbackExternalRef}...` : "Todavía no encontramos tu pago. Lo buscamos por tu reserva...", detalle: JSON.stringify(res.datos, null, 2) });
         // fallback automático tras 1s
         setTimeout(() => fetchByExternalReference(fallbackExternalRef), 900);
         return;
       }
-      setError({ tipo: status === 404 ? "notfound" : "api", mensaje: msg, detalle: JSON.stringify(res.datos, null, 2), hint: status === 404 ? "Si acabas de pagar, espera 5-10s y reintenta o usa Buscar por Order ID." : undefined });
+      setError({
+        tipo: status === 404 ? "notfound" : "api",
+        mensaje: msg,
+        detalle: JSON.stringify(res.datos, null, 2),
+        hint: status === 404 ? (esSuperadmin ? "Si acabas de pagar, espera 5-10s y reintenta o usa Buscar por Order ID." : "Si acabás de pagar, esperá unos segundos y reintentá.") : undefined,
+      });
       return;
     }
     const data = res.datos?.payment || res.datos;
@@ -173,7 +204,11 @@ export default function PaymentStatus() {
     const arr = Array.isArray(lista) ? lista : [];
     if (!arr.length) {
       setBuscandoPorOrder(false);
-      setError({ tipo: "notfound", mensaje: `No se encontró ningún pago para external_reference "${extRef}"`, hint: "Si acabas de pagar, espera 5-10 segundos y reintenta. Mercado Pago puede tardar en reflejarlo." });
+      setError({
+        tipo: "notfound",
+        mensaje: esSuperadmin ? `No se encontró ningún pago para external_reference "${extRef}"` : "No encontramos tu pago todavía.",
+        hint: "Si acabás de pagar, esperá unos segundos y reintentá. Mercado Pago puede tardar en reflejarlo.",
+      });
       return;
     }
     const candidato = arr[0];
@@ -239,24 +274,44 @@ export default function PaymentStatus() {
   const esAprobado = estado === "approved";
   const esRechazado = estado === "rejected" || estado === "cancelled" || estado === "charged_back";
   const esPendiente = estado === "pending" || estado === "in_process" || estado === "authorized";
+  const esReembolsado = estado === "refunded" || estado === "partially_refunded";
+  // El título, el ícono y los textos siguen el estado verificado; la ruta de retorno es solo una pista.
+  const varianteVisible = esAprobado ? "success" : esRechazado || esReembolsado ? "failure" : esPendiente ? "pending" : variant;
   const referenciaReserva = pago?.externalReference || pago?.external_reference || "";
   const idReservaPago = /^reserva-(\d+)$/.exec(referenciaReserva)?.[1] || null;
 
   useEffect(() => {
     if (!pago || !idReservaPago) return undefined;
+    const aprobado = (pago.status || pago.mp_payment_status) === "approved";
     let activo = true;
-    const verificarReserva = async () => {
-      setVerificandoReserva(true);
+    let consultas = 0;
+    let temporizador = null;
+    const consultarReserva = async () => {
+      if (consultas === 0) {
+        setVerificandoReserva(true);
+        setReservaSinConfirmar(false);
+      }
+      consultas += 1;
       const resultado = await ReservasGetById(idReservaPago, { force: true });
       if (!activo) return;
       const reserva = resultado.datos?.data ?? resultado.datos?.reserva ?? resultado.datos;
-      setEstadoReserva(resultado.respuesta ? reserva?.estado_reserva ?? reserva?.estado ?? null : null);
+      const estadoActual = resultado.respuesta ? reserva?.estado_reserva ?? reserva?.estado ?? null : null;
+      setEstadoReserva(estadoActual);
       setRetencionReserva(resultado.respuesta ? reserva?.retencion_pago_hasta ?? null : null);
       setVerificandoReserva(false);
+      if (!resultado.respuesta || !aprobado || estadoActual === "confirmada") return;
+      if (consultas < MAX_CONSULTAS_RESERVA) {
+        temporizador = window.setTimeout(consultarReserva, INTERVALO_CONSULTA_RESERVA_MS);
+      } else {
+        setReservaSinConfirmar(true);
+      }
     };
-    void verificarReserva();
-    return () => { activo = false; };
-  }, [pago, idReservaPago]);
+    void consultarReserva();
+    return () => {
+      activo = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [pago, idReservaPago, versionReserva]);
 
   const handleLiberarReserva = async () => {
     if (!idReservaPago || liberandoReserva) return;
@@ -294,27 +349,28 @@ export default function PaymentStatus() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: variant === "failure" ? "#FEF2F2" : variant === "pending" ? "#FFF7ED" : "#F0FDF4",
-                color: variant === "failure" ? "#DC2626" : variant === "pending" ? "#D97706" : "#16A34A",
+                background: varianteVisible === "failure" ? "#FEF2F2" : varianteVisible === "pending" ? "#FFF7ED" : "#F0FDF4",
+                color: varianteVisible === "failure" ? "#DC2626" : varianteVisible === "pending" ? "#D97706" : "#16A34A",
                 flexShrink: 0,
               }}
             >
-              {variant === "failure" ? <XCircle size={22} /> : variant === "pending" ? <Clock3 size={22} /> : <BadgeCheck size={22} />}
+              {varianteVisible === "failure" ? <XCircle size={22} /> : varianteVisible === "pending" ? <Clock3 size={22} /> : <BadgeCheck size={22} />}
             </div>
             <div style={{ flex: 1 }}>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#2563EB" }}>
                 Mercado Pago · Checkout Pro
               </span>
-              <h1 style={{ margin: "4px 0 6px", fontSize: 24, fontWeight: 800, color: "#0F1A2E" }}>{tituloPorRuta[variant]}</h1>
+              <h1 style={{ margin: "4px 0 6px", fontSize: 24, fontWeight: 800, color: "#0F1A2E" }}>{esReembolsado ? "Pago reembolsado" : tituloPorRuta[varianteVisible]}</h1>
               <p style={{ margin: 0, color: "#64748B", fontSize: 14, lineHeight: 1.5 }}>
-                {variant === "success" && "Si pagaste correctamente, aquí se verifica el estado real del pago consultando al backend (no solo la URL)."}
-                {variant === "failure" && "El pago fue rechazado o cancelado. Puedes verificar el motivo e intentarlo nuevamente."}
-                {variant === "pending" && "El pago quedó pendiente (ej. efectivo o transferencia). Se acreditará cuando Mercado Pago lo confirme."}
+                {varianteVisible === "success" && "Si pagaste, confirmamos el estado real de tu pago con Mercado Pago."}
+                {varianteVisible === "failure" && "El pago no se completó. Podés intentarlo nuevamente."}
+                {varianteVisible === "pending" && "El pago quedó pendiente (por ejemplo, en efectivo o transferencia). Se acreditará cuando Mercado Pago lo confirme."}
               </p>
             </div>
           </div>
 
-          {/* Params recibidos */}
+          {/* Params recibidos: diagnóstico, solo para superadmin */}
+          {esSuperadmin && (
           <div style={{ marginTop: 18, background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
             <strong style={{ fontSize: 12, color: "#475569", letterSpacing: 0.4, textTransform: "uppercase" }}>Parámetros recibidos de Mercado Pago</strong>
             <div style={{ display: "grid", gridTemplateColumns: "140px 1fr auto", gap: "6px 10px", fontSize: 13, alignItems: "center" }}>
@@ -333,13 +389,14 @@ export default function PaymentStatus() {
             </div>
             <div style={{ fontSize: 12, color: "#94A3B8", marginTop: 4 }}>URL completa: <code style={{ wordBreak: "break-all", background: "#fff", padding: "2px 6px", borderRadius: 5, border: "1px solid #E2E8F0" }}>{location.pathname + location.search || "/payment/success"}</code></div>
           </div>
+          )}
         </div>
 
         {/* Loading */}
         {(loading || buscandoPorOrder) && (
           <div style={{ background: "#fff", borderRadius: 16, padding: 28, display: "flex", alignItems: "center", gap: 12, color: "#475569", boxShadow: "0 1px 4px rgba(15,23,42,0.06)", marginBottom: 18 }}>
             <Loader2 className="mpt-spin" size={20} style={{ animation: "mpt-rotate 1s linear infinite" }} />
-            <span style={{ fontWeight: 600 }}>{buscandoPorOrder ? `Buscando pago con external_reference "${manualOrderId || params.externalReference}"…` : `Verificando pago ${params.paymentId || manualPaymentId}…`}</span>
+            <span style={{ fontWeight: 600 }}>{!esSuperadmin ? "Estamos verificando tu pago…" : buscandoPorOrder ? `Buscando pago con external_reference "${manualOrderId || params.externalReference}"…` : `Verificando pago ${params.paymentId || manualPaymentId}…`}</span>
           </div>
         )}
 
@@ -352,7 +409,7 @@ export default function PaymentStatus() {
                 <strong style={{ color: "#0F1A2E", fontSize: 14 }}>{error.tipo === "auth" ? "Autenticación requerida" : error.tipo === "notfound" ? "Pago no encontrado" : "No se pudo verificar el pago"}</strong>
                 <p style={{ margin: "6px 0 0", color: "#475569", fontSize: 13, lineHeight: 1.5 }}>{error.mensaje}</p>
                 {error.hint && <p style={{ margin: "6px 0 0", color: "#64748B", fontSize: 12.5 }}>{error.hint}</p>}
-                {error.detalle && (
+                {esSuperadmin && error.detalle && (
                   <details style={{ marginTop: 10, background: "#fff", border: "1px solid #E2E8F0", borderRadius: 10, padding: "8px 10px" }}>
                     <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 700, color: "#475569" }}>Ver detalle técnico</summary>
                     <pre style={{ margin: "8px 0 0", fontSize: 11, whiteSpace: "pre-wrap", wordBreak: "break-all", color: "#334155", maxHeight: 200, overflowY: "auto" }}>{error.detalle}</pre>
@@ -392,15 +449,24 @@ export default function PaymentStatus() {
                 ? "Tu reserva está confirmada. Ya podés verla en tu panel."
                 : estadoReserva === "expirada"
                   ? "La reserva expiró porque el pago no se completó dentro del tiempo de retención. Podés crear una nueva reserva."
-                  : estadoReserva === "pendiente_pago" && (esRechazado || variant === "failure")
-                    ? `El pago no se concretó, pero el lugar sigue retenido${retencionReserva ? ` hasta ${formatearFecha(retencionReserva)}` : ""}. Si no pagás en ese plazo, se libera solo.`
-                    : esAprobado
-                      ? "El pago está aprobado, pero la reserva aún no figura confirmada. Volvé a verificar su estado."
-                      : "La reserva se confirmará cuando el pago sea aprobado y siga vigente."}
+                  : estadoReserva === "cancelada"
+                    ? "La reserva fue cancelada. Si todavía necesitás el lugar, creá una nueva reserva."
+                    : estadoReserva === "pendiente_pago" && (esRechazado || varianteVisible === "failure")
+                      ? `El pago no se concretó, pero el lugar sigue retenido${retencionReserva ? ` hasta ${formatearFecha(retencionReserva)}` : ""}. Si no pagás en ese plazo, se libera solo.`
+                      : esAprobado
+                        ? (reservaSinConfirmar
+                          ? "Recibimos tu pago, pero la reserva todavía no figura confirmada. Actualizá el estado en unos segundos."
+                          : "Recibimos tu pago y estamos confirmando tu reserva.")
+                        : "La reserva se confirmará cuando el pago sea aprobado y siga vigente."}
             </p>
-            {estadoReserva === "pendiente_pago" && (esRechazado || variant === "failure") && (
+            {estadoReserva === "pendiente_pago" && (esRechazado || varianteVisible === "failure") && (
               <button type="button" onClick={handleLiberarReserva} disabled={liberandoReserva} style={{ border: "1px solid #fecaca", borderRadius: 10, padding: "10px 14px", background: "#fef2f2", color: "#b91c1c", fontWeight: 700, cursor: "pointer", marginRight: 10 }}>
                 {liberandoReserva ? "Liberando..." : "Liberar el lugar retenido"}
+              </button>
+            )}
+            {esAprobado && reservaSinConfirmar && !verificandoReserva && (
+              <button type="button" onClick={() => setVersionReserva((version) => version + 1)} style={{ border: "1px solid #BFDBFE", borderRadius: 10, padding: "10px 14px", background: "#EFF6FF", color: "#1D4ED8", fontWeight: 700, cursor: "pointer", marginRight: 10 }}>
+                Actualizar estado
               </button>
             )}
             <button type="button" onClick={() => navigate("/empleados_dashboard")} style={{ border: 0, borderRadius: 10, padding: "10px 14px", background: "#2563eb", color: "#fff", fontWeight: 700, cursor: "pointer" }}>Ver mis reservas</button>
@@ -443,36 +509,49 @@ export default function PaymentStatus() {
                     <dt style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#64748B" }}>Aprobado</dt>
                     <dd style={{ margin: "2px 0 0", fontSize: 13, color: "#334155" }}>{formatearFecha(pago.dateApproved || pago.date_approved || pago.fecha_aprobacion)}</dd>
                   </div>
-                  <div>
-                    <dt style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#64748B" }}>Referencia</dt>
-                    <dd style={{ margin: "2px 0 0", fontSize: 13, color: "#334155", wordBreak: "break-all" }}>{pago.externalReference || pago.external_reference || pago.id_orden_externa || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#64748B" }}>Preferencia</dt>
-                    <dd style={{ margin: "2px 0 0", fontSize: 13, color: "#334155", wordBreak: "break-all" }}>{pago.preferenceId || pago.preference_id || "—"}</dd>
-                  </div>
+                  {esSuperadmin && (
+                    <>
+                      <div>
+                        <dt style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#64748B" }}>Referencia</dt>
+                        <dd style={{ margin: "2px 0 0", fontSize: 13, color: "#334155", wordBreak: "break-all" }}>{pago.externalReference || pago.external_reference || pago.id_orden_externa || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#64748B" }}>Preferencia</dt>
+                        <dd style={{ margin: "2px 0 0", fontSize: 13, color: "#334155", wordBreak: "break-all" }}>{pago.preferenceId || pago.preference_id || "—"}</dd>
+                      </div>
+                    </>
+                  )}
                 </dl>
                 {esAprobado && (
                   <div style={{ marginTop: 14, background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 10, padding: "10px 12px", color: "#15803D", fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                    <BadgeCheck size={16} /> Pago acreditado correctamente. Ya puedes continuar.
+                    <BadgeCheck size={16} /> Pago acreditado correctamente. Ya podés continuar.
                   </div>
                 )}
                 {esPendiente && (
                   <div style={{ marginTop: 14, background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 10, padding: "10px 12px", color: "#9A3412", fontSize: 13 }}>
-                    Pago pendiente de acreditación. Revisa más tarde en <strong>Consultar pagos</strong> con el Order ID.
+                    El pago está pendiente de acreditación. Revisá tus reservas en unos minutos.
                   </div>
                 )}
                 {esRechazado && (
                   <div style={{ marginTop: 14, background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: 10, padding: "10px 12px", color: "#B91C1C", fontSize: 13 }}>
-                    Pago no aprobado. Motivo: <strong>{pago.statusDetail || pago.status_detail || estado}</strong>. Puedes generar una nueva preferencia.
+                    El pago no fue aprobado
+                    {esSuperadmin && <>. Motivo: <strong>{pago.statusDetail || pago.status_detail || estado}</strong></>}
+                    . Podés intentarlo nuevamente mientras tu reserva siga vigente.
+                  </div>
+                )}
+                {esReembolsado && (
+                  <div style={{ marginTop: 14, background: "#F5F3FF", border: "1px solid #DDD6FE", borderRadius: 10, padding: "10px 12px", color: "#6D28D9", fontSize: 13 }}>
+                    Este pago fue reembolsado.
                   </div>
                 )}
               </div>
             </div>
-            <details style={{ marginTop: 16, border: "1px solid #E2E8F0", borderRadius: 10, background: "#F8FAFC", overflow: "hidden" }}>
-              <summary style={{ cursor: "pointer", padding: "10px 14px", fontSize: 13, fontWeight: 700, color: "#475569" }}>Ver respuesta cruda</summary>
-              <pre style={{ margin: 0, padding: 14, background: "#0F1A2E", color: "#A5F3FC", fontSize: 12, overflowX: "auto", fontFamily: '"JetBrains Mono", Consolas, monospace' }}>{JSON.stringify(pago, null, 2)}</pre>
-            </details>
+            {esSuperadmin && (
+              <details style={{ marginTop: 16, border: "1px solid #E2E8F0", borderRadius: 10, background: "#F8FAFC", overflow: "hidden" }}>
+                <summary style={{ cursor: "pointer", padding: "10px 14px", fontSize: 13, fontWeight: 700, color: "#475569" }}>Ver respuesta cruda</summary>
+                <pre style={{ margin: 0, padding: 14, background: "#0F1A2E", color: "#A5F3FC", fontSize: 12, overflowX: "auto", fontFamily: '"JetBrains Mono", Consolas, monospace' }}>{JSON.stringify(pago, null, 2)}</pre>
+              </details>
+            )}
           </div>
         )}
 
@@ -482,13 +561,15 @@ export default function PaymentStatus() {
             <div style={{ width: 56, height: 56, borderRadius: 14, background: "#EFF6FF", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 12px" }}>
               <CreditCard size={26} />
             </div>
-            <strong style={{ color: "#0F1A2E", fontSize: 16 }}>Aún no hay pago para verificar</strong>
+            <strong style={{ color: "#0F1A2E", fontSize: 16 }}>{esSuperadmin ? "Aún no hay pago para verificar" : "Todavía no hay un pago para mostrar"}</strong>
             <p style={{ color: "#64748B", fontSize: 13, margin: "6px 0 0", lineHeight: 1.5 }}>
-              Llegaste sin <code>payment_id</code>. Si acabas de pagar, usa tu <code>Order ID</code> para buscar el pago o ingresa el <code>payment_id</code> manualmente.
+              {esSuperadmin
+                ? <>Llegaste sin <code>payment_id</code>. Si acabas de pagar, usa tu <code>Order ID</code> para buscar el pago o ingresa el <code>payment_id</code> manualmente.</>
+                : "Si acabás de pagar, tu reserva se actualiza en unos minutos. Podés revisarla desde tu panel."}
             </p>
             <button
               type="button"
-              onClick={() => navigate("/")}
+              onClick={() => navigate(getUserHomeRoute(usuario, "/"))}
               style={{ marginTop: 14, background: "#2563EB", color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8 }}
             >
               <ArrowLeft size={16} /> Volver al inicio
@@ -496,7 +577,8 @@ export default function PaymentStatus() {
           </div>
         )}
 
-        {/* Verificación manual – siempre visible */}
+        {/* Verificación manual: herramienta de soporte, solo para superadmin */}
+        {esSuperadmin && (
         <div style={{ background: "#fff", borderRadius: 16, padding: 20, boxShadow: "0 1px 4px rgba(15,23,42,0.06)", marginBottom: 18 }}>
           <h3 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 800, color: "#0F1A2E", display: "flex", alignItems: "center", gap: 8 }}>
             <Search size={16} /> Verificación manual
@@ -554,31 +636,27 @@ export default function PaymentStatus() {
             Tip sandbox: el <code>payment_id</code> figura en el comprobante de Mercado Pago y también en la URL si haces clic en <strong>“Volver al sitio”</strong>. El <code>Order ID</code> es el que generaste al crear la preferencia (ej: <code>TEST-...</code>).
           </div>
         </div>
+        )}
 
         {/* Acciones finales */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button
             type="button"
-            onClick={() => navigate("/superadmin/pagos-test")}
-            style={{ flex: "1 1 180px", background: "#fff", border: "1px solid #E2E8F0", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, color: "#334155" }}
-          >
-            <Wallet size={16} /> Ir a Testing de Pagos
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/superadmin_dashboard")}
+            onClick={() => navigate(getUserHomeRoute(usuario, "/"))}
             style={{ flex: "1 1 180px", background: "#0F1A2E", color: "#fff", border: "none", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
           >
-            <ArrowLeft size={16} /> Volver al dashboard
+            <ArrowLeft size={16} /> {esSuperadmin ? "Volver al dashboard" : "Volver al inicio"}
           </button>
         </div>
 
+        {esSuperadmin && (
         <div style={{ marginTop: 18, textAlign: "center", fontSize: 11, color: "#94A3B8" }}>
           Modo sandbox: usa tarjetas de prueba Visa <code>4509 9535 6623 3704</code> · CVV 123 · titular APRO · vencimiento futuro. Sin webhook en localhost: la verificación es por <code>GET /api/payments/:paymentId</code> o <code>GET /api/payments?external_reference=</code>.
         </div>
+        )}
       </div>
 
-      <style>{`@keyframes mpt-rotate{to{transform:rotate(360deg)}} .mpt-spin{animation:mpt-rotate 1s linear infinite} .mpt-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:capitalize} .mpt-badge--approved{background:#DCFCE7;color:#15803D} .mpt-badge--pending,.mpt-badge--in-process,.mpt-badge--authorized{background:#FEF3C7;color:#B45309} .mpt-badge--rejected,.mpt-badge--cancelled,.mpt-badge--charged-back{background:#FEE2E2;color:#B91C1C} .mpt-badge--refunded{background:#EDE9FE;color:#6D28D9}`}</style>
+      <style>{`@keyframes mpt-rotate{to{transform:rotate(360deg)}} .mpt-spin{animation:mpt-rotate 1s linear infinite} .mpt-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;text-transform:capitalize} .mpt-badge--approved{background:#DCFCE7;color:#15803D} .mpt-badge--pending,.mpt-badge--in-process,.mpt-badge--authorized{background:#FEF3C7;color:#B45309} .mpt-badge--rejected,.mpt-badge--cancelled,.mpt-badge--charged-back{background:#FEE2E2;color:#B91C1C} .mpt-badge--refunded,.mpt-badge--partially-refunded{background:#EDE9FE;color:#6D28D9}`}</style>
     </div>
   );
 }
