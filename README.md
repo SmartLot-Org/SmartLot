@@ -46,7 +46,7 @@ Todas usan el prefijo `VITE_` de Vite. Valores de referencia en `.env.example`; 
 | Variable | Uso |
 |---|---|
 | `VITE_API_URL` | URL del backend en producción. Debe ser HTTPS (`src/api/client.js` lo verifica). En desarrollo se usa el proxy y no hace falta. |
-| `VITE_MP_PUBLIC_KEY` | Clave pública de Mercado Pago (pantallas de pago y pagos-test). |
+| `VITE_MP_PUBLIC_KEY` | Clave pública de Mercado Pago (pantallas de pago). |
 | `VITE_FRONTEND_URL` | URL pública del frontend para armar enlaces en plantillas de email (`superadmin_email_templates.jsx`). |
 | `VITE_GOOGLE_MAPS_FRONTEND_KEY` | API key de Google Maps para mapas de garages (`GoogleMapsProvider.jsx`). |
 

@@ -59,7 +59,7 @@ Detalle de rutas y autorización: `docs/architecture.md`. Flujos por rol: `docs/
 - **Consumos y cuentas corrientes**: detalle por reserva, filtros por empresa/sede/garage/período (hasta 24 meses según landing), exportación PDF/Excel.
 - **Operación**: panel de control, conflictos con papelera y restauración, reportes y análisis.
 - **Comunicación**: notificaciones in-app, plantillas de email, auditoría.
-- **Herramientas internas**: caché inspeccionable, pagos de prueba, gestión global de reservas.
+- **Herramientas internas**: caché inspeccionable, gestión global de reservas.
 
 ## Reglas de negocio (invariantes)
 

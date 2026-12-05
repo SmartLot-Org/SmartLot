@@ -79,7 +79,6 @@ Vistas: `vistasGaragista/garagista_dashboard.jsx` (rutas `/garagista_dashboard` 
 - **Garages**: `superadmin_gestion_garages.jsx` (vista global, incluye garages sin empresa).
 - **Conflictos**: `superadmin_conflictos.jsx` con papelera y restauración.
 - **Reservas globales**: `superadmin_reservas.jsx`.
-- **Pagos de prueba**: `superadmin_pagos_test.jsx` (Mercado Pago con `VITE_MP_PUBLIC_KEY`); el listado global y el diagnóstico de webhooks son capacidades exclusivas del superadmin.
 - **Caché**: `superadmin_cache.jsx` sobre `getCacheStats`/`getCacheEntries`; permite inspeccionar y repoblar la caché en memoria.
 - **Plantillas de email**: `superadmin_email_templates.jsx`; los enlaces usan `VITE_FRONTEND_URL`.
 - **Solicitudes de registro**: `ConfirmarSolicitud.jsx` + `API_SolicitudRegistro.js`.

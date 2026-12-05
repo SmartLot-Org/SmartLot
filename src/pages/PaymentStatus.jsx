@@ -640,32 +640,13 @@ export default function PaymentStatus() {
 
         {/* Acciones finales */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {esSuperadmin ? (
-            <>
-              <button
-                type="button"
-                onClick={() => navigate("/superadmin/pagos-test")}
-                style={{ flex: "1 1 180px", background: "#fff", border: "1px solid #E2E8F0", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, color: "#334155" }}
-              >
-                <Wallet size={16} /> Ir a Testing de Pagos
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/superadmin_dashboard")}
-                style={{ flex: "1 1 180px", background: "#0F1A2E", color: "#fff", border: "none", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-              >
-                <ArrowLeft size={16} /> Volver al dashboard
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => navigate(getUserHomeRoute(usuario, "/"))}
-              style={{ flex: "1 1 180px", background: "#0F1A2E", color: "#fff", border: "none", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-            >
-              <ArrowLeft size={16} /> Volver al inicio
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => navigate(getUserHomeRoute(usuario, "/"))}
+            style={{ flex: "1 1 180px", background: "#0F1A2E", color: "#fff", border: "none", borderRadius: 10, padding: "11px 14px", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+          >
+            <ArrowLeft size={16} /> {esSuperadmin ? "Volver al dashboard" : "Volver al inicio"}
+          </button>
         </div>
 
         {esSuperadmin && (

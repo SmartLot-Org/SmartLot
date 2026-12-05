@@ -148,7 +148,6 @@ Fuente: `src/App.jsx`. Al agregar rutas, actualizar esta tabla en el mismo cambi
 | `/superadmin/conflictos` | `vistasSuperadmin/superadmin_conflictos.jsx` |
 | `/superadmin/reservas` | `vistasSuperadmin/superadmin_reservas.jsx` |
 | `/superadmin/cache` | `vistasSuperadmin/superadmin_cache.jsx` |
-| `/superadmin/pagos-test` | `vistasSuperadmin/superadmin_pagos_test.jsx` |
 | `/superadmin/email-templates` | `vistasSuperadmin/superadmin_email_templates.jsx` |
 | `/solicitud-registro/revision` | `vistasSuperadmin/ConfirmarSolicitud.jsx` |
 
