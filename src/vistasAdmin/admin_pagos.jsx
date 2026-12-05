@@ -7,7 +7,7 @@ import Header from "../componentesAdmin/header_admin";
 import EmptyState from "../componentesCompartidos/EmptyState";
 import FooterAdmin from "../componentesAdmin/footer_admin";
 import { CuentasCorrientesAdminGet, CuentasCorrientesSedesGet } from "../servicies/API_CuentasCorrientes";
-import { PagosBuscar, PagosCrearPreferencia, PagosVerificar } from "../servicies/API_Pagos";
+import { PagosBuscar, PagosCancelarOrdenesEmpresariales, PagosCrearPreferencia, PagosVerificar } from "../servicies/API_Pagos";
 import { exportarCuentasExcel, exportarCuentasPDF } from "../util/exportar_cuentas_corrientes";
 import "./admin_pagos.css";
 
@@ -17,7 +17,7 @@ const moneda = (n) => new Intl.NumberFormat("es-AR", { style: "currency", curren
 const fechaHora = (f) => new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f));
 const nombrePeriodo = (p) => new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${p}-01T00:00:00Z`));
 const duracion = (m = 0) => `${Math.floor(m / 60)} h ${m % 60} min`;
-function DetalleCuenta({ cuenta, onClose, onPagar, pagando }) {
+function DetalleCuenta({ cuenta, onClose, onPagar, pagando, onCancelar, cancelando }) {
   useEffect(() => {
     if (!cuenta) return undefined;
     const keydown = (e) => e.key === "Escape" && onClose();
@@ -35,12 +35,12 @@ function DetalleCuenta({ cuenta, onClose, onPagar, pagando }) {
         <strong style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: pagada ? "#15803d" : "#1e40af" }}>{pagada ? <BadgeCheck size={16} /> : <CreditCard size={16} />} {pagada ? "Sin saldo pendiente" : "Importe pendiente"}</strong>
         <span style={{ fontSize: 12, color: pagada ? "#166534" : "#3730a3" }}>{pagada ? "No hay saldo pendiente." : `Pendiente ${moneda(aCobrar)}`}</span>
       </div>
-      {!pagada && <button type="button" className="pagos-pay-button" onClick={() => onPagar(cuenta)} disabled={pagando || cuenta.requiereRegularizacion}>{pagando ? <Loader2 size={16} className="pagos-spin" /> : <CreditCard size={16} />} {pagando ? "Creando..." : `PAGAR ${moneda(aCobrar)}`}</button>}
+      {!pagada && (cuenta.requiereRegularizacion ? <button type="button" className="pagos-cancel-button" onClick={() => onCancelar(cuenta)} disabled={cancelando}>{cancelando ? <Loader2 size={16} className="pagos-spin" /> : <X size={16} />} {cancelando ? "Cancelando..." : "Cancelar orden pendiente"}</button> : <button type="button" className="pagos-pay-button" onClick={() => onPagar(cuenta)} disabled={pagando}>{pagando ? <Loader2 size={16} className="pagos-spin" /> : <CreditCard size={16} />} {pagando ? "Creando..." : `PAGAR ${moneda(aCobrar)}`}</button>)}
       {pagada && <span className="pagos-badge pagos-badge--pagada" style={{ fontSize: 12 }}><BadgeCheck size={14} /> {cuenta.estadoPago === "PAGADA" ? "PAGADA" : "SIN SALDO"}</span>}
     </div>
     <section className="pagos-movements" aria-labelledby="movimientos-titulo"><div className="pagos-movements__title"><ReceiptText size={18} /><h3 id="movimientos-titulo">Reservas utilizadas</h3></div><div className="pagos-movements__list">{cuenta.movimientos.map((m) => <article className="pagos-movement" key={m.idConsumo}><div><strong>Reserva #{m.idReserva} · {m.tipoVehiculo} {m.pagado ? <span className="pagos-badge pagos-badge--pagada" style={{ marginLeft: 6, fontSize: 10, padding: "2px 6px" }}>PAGADA</span> : null}</strong><time dateTime={m.fechaInicio}>{fechaHora(m.fechaInicio)} — {fechaHora(m.fechaFin)} · {m.minutosUtilizados} min · {moneda(m.tarifaHoraAplicada)}/h</time></div><span>{moneda(m.importeGenerado)}</span></article>)}</div></section>
     <p className="pagos-coming-soon" style={{ background: pagada ? "#f0fdf4" : "#eff6ff", border: `1px solid ${pagada ? "#bbf7d0" : "#dbeafe"}`, color: pagada ? "#15803d" : "#1e40af" }}>{pagada ? <BadgeCheck size={18} /> : <CircleDollarSign size={18} />}{pagada ? "No hay saldo pendiente para esta cuenta." : (cuenta.requiereRegularizacion ? "Esta cuenta tiene una operación pendiente de confirmación o regularización." : `Saldo pendiente: ${moneda(aCobrar)}. El servidor verifica el importe al generar el pago.`)}</p>
-    {!pagada && <button type="button" className="pagos-pay-button pagos-pay-button--full" onClick={() => onPagar(cuenta)} disabled={pagando || cuenta.requiereRegularizacion} style={{ marginTop: 14 }}>{pagando ? <Loader2 size={16} className="pagos-spin" /> : <ExternalLink size={16} />} {pagando ? "Abriendo checkout..." : `Pagar con Mercado Pago · ${moneda(aCobrar)}`}</button>}
+    {!pagada && !cuenta.requiereRegularizacion && <button type="button" className="pagos-pay-button pagos-pay-button--full" onClick={() => onPagar(cuenta)} disabled={pagando} style={{ marginTop: 14 }}>{pagando ? <Loader2 size={16} className="pagos-spin" /> : <ExternalLink size={16} />} {pagando ? "Abriendo checkout..." : `Pagar con Mercado Pago · ${moneda(aCobrar)}`}</button>}
   </aside></div>;
 }
 
@@ -59,6 +59,7 @@ function AdminPagos() {
   const [sedes, setSedes] = useState([]); const [cargando, setCargando] = useState(true); const [error, setError] = useState(""); const [reintento, setReintento] = useState(0);
   const [seleccionada, setSeleccionada] = useState(null); const [exportarAbierto, setExportarAbierto] = useState(false); const [exportando, setExportando] = useState(false);
   const [pagandoKey, setPagandoKey] = useState(null);
+  const [cancelandoKey, setCancelandoKey] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const pollingRef = useRef(null);
@@ -243,6 +244,41 @@ function AdminPagos() {
     }
   };
 
+  // Cancelar libera los consumos de la orden para un nuevo cobro. Solo se ofrece cuando la cuenta
+  // requiere regularización, es decir, cuando hay una orden pendiente sin pago registrado.
+  const handleCancelar = async (cuenta) => {
+    const key = `${cuenta.idGarage}-${cuenta.idSede}-${cuenta.periodo}`;
+    const consumosIds = cuenta.movimientos.filter((m) => m.requiereRegularizacion).map((m) => m.idConsumo);
+    if (!consumosIds.length) return;
+    const confirmacion = await Swal.fire({
+      icon: "warning",
+      title: "¿Cancelar la orden pendiente?",
+      text: "La orden de pago queda cancelada y sus consumos vuelven a estar disponibles para un nuevo cobro. Si después llega un pago aprobado por esa orden, se devuelve automáticamente.",
+      showCancelButton: true,
+      confirmButtonText: "Sí, cancelar la orden",
+      cancelButtonText: "Volver",
+      confirmButtonColor: "#dc2626",
+      focusCancel: true,
+    });
+    if (!confirmacion.isConfirmed) return;
+    setCancelandoKey(key);
+    try {
+      const res = await PagosCancelarOrdenesEmpresariales(consumosIds);
+      if (!res.respuesta) {
+        Swal.fire({ toast: true, position: "top-end", icon: "error", title: res.datos?.message || "No se pudo cancelar la orden pendiente", showConfirmButton: false, timer: 4000 });
+        return;
+      }
+      const liberados = (res.datos?.canceladas || []).reduce((total, o) => total + o.consumosIds.length, 0);
+      Swal.fire({ toast: true, position: "top-end", icon: "success", title: `Orden cancelada. ${liberados} consumo${liberados === 1 ? "" : "s"} listo${liberados === 1 ? "" : "s"} para cobrar.`, showConfirmButton: false, timer: 4000 });
+      setSeleccionada(null);
+      setCargando(true);
+      setError("");
+      setReintento((n) => n + 1);
+    } finally {
+      setCancelandoKey(null);
+    }
+  };
+
   return <div className="pagos-page"><Header /><main className="pagos-main"><header className="pagos-page-header"><div><span className="pagos-eyebrow">Administración financiera</span><h1>Consumos generados</h1><p>Consultá el importe generado por las reservas utilizadas de tu empresa —</p></div><button className="pagos-export-button" type="button" onClick={() => setExportarAbierto(true)} disabled={!data.items.length || cargando}><Download size={18} /> Exportar</button></header>
     <section className="pagos-kpis" aria-label="Resumen general">{metricas.map(({ label, value, icon: Icon, tone }) => <article className="pagos-kpi" key={label}><div className={`pagos-kpi__icon pagos-kpi__icon--${tone}`}><Icon size={21} /></div><div><span>{label}</span><strong>{value}</strong></div></article>)}</section>
     <section className="pagos-accounts" aria-labelledby="cuentas-titulo"><div className="pagos-section-heading"><div><h2 id="cuentas-titulo">Consumos por garage y sede</h2><p>{data.items.length} resultados</p></div></div><div className="pagos-filters"><label className="pagos-search"><span className="sr-only">Buscar por garage o sede</span><Search size={18} /><input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por garage o sede" /></label><label><span>Sede</span><select value={idSede} onChange={(e) => cambiarFiltro(setIdSede, e.target.value)}><option value="">Todas las autorizadas</option>{sedes.map((s) => <option value={s.id} key={s.id}>{s.nombre}</option>)}</select></label><label><span>Período</span><select value={periodo} onChange={(e) => cambiarFiltro(setPeriodo, e.target.value)}>{periodos.map((p) => <option value={p} key={p}>{nombrePeriodo(p)}</option>)}</select></label><button className="pagos-clear-button" type="button" onClick={limpiar}><X size={16} /> Limpiar filtros</button></div>
@@ -251,7 +287,7 @@ function AdminPagos() {
         const pagada = c.estadoPago === "PAGADA" || !(c.importePendiente > 0);
         const pagando = pagandoKey === key;
         const aCobrar = c.importePendiente;
-        return <tr key={key}><td><strong>{c.garage}</strong><br /><small>{c.sede}</small></td><td>{nombrePeriodo(c.periodo)}</td><td>{c.reservasUtilizadas}</td><td>{duracion(c.minutosTotales)}</td><td className="pagos-table__amount">{moneda(c.importeGenerado)}<br /><small style={{ color: "#64748b", fontWeight: 600, fontSize: 11 }}>a cobrar {moneda(aCobrar)}</small></td><td>{pagada ? <span className="pagos-badge pagos-badge--pagada"><BadgeCheck size={14} /> {c.estadoPago === "PAGADA" ? "PAGADA" : "SIN SALDO"}</span> : <button type="button" className="pagos-pay-button" onClick={() => handlePagar(c)} disabled={pagando || c.requiereRegularizacion}>{pagando ? <Loader2 size={14} className="pagos-spin" /> : <CreditCard size={14} />} {pagando ? "Creando..." : `PAGAR ${moneda(aCobrar)}`}</button>}</td><td><button className="pagos-detail-button" type="button" onClick={() => setSeleccionada(c)}>Ver detalle <ChevronRight size={16} /></button></td></tr>;
+        return <tr key={key}><td><strong>{c.garage}</strong><br /><small>{c.sede}</small></td><td>{nombrePeriodo(c.periodo)}</td><td>{c.reservasUtilizadas}</td><td>{duracion(c.minutosTotales)}</td><td className="pagos-table__amount">{moneda(c.importeGenerado)}<br /><small style={{ color: "#64748b", fontWeight: 600, fontSize: 11 }}>a cobrar {moneda(aCobrar)}</small></td><td>{pagada ? <span className="pagos-badge pagos-badge--pagada"><BadgeCheck size={14} /> {c.estadoPago === "PAGADA" ? "PAGADA" : "SIN SALDO"}</span> : c.requiereRegularizacion ? <button type="button" className="pagos-cancel-button" onClick={() => handleCancelar(c)} disabled={cancelandoKey === key}>{cancelandoKey === key ? <Loader2 size={14} className="pagos-spin" /> : <X size={14} />} {cancelandoKey === key ? "Cancelando..." : "Cancelar orden pendiente"}</button> : <button type="button" className="pagos-pay-button" onClick={() => handlePagar(c)} disabled={pagando}>{pagando ? <Loader2 size={14} className="pagos-spin" /> : <CreditCard size={14} />} {pagando ? "Creando..." : `PAGAR ${moneda(aCobrar)}`}</button>}</td><td><button className="pagos-detail-button" type="button" onClick={() => setSeleccionada(c)}>Ver detalle <ChevronRight size={16} /></button></td></tr>;
       })}</tbody></table></div><div className="pagos-mobile-list">{data.items.map((c) => {
         const key = `${c.idGarage}-${c.idSede}-${c.periodo}`;
         const pagada = c.estadoPago === "PAGADA" || !(c.importePendiente > 0);
@@ -281,8 +317,14 @@ function AdminPagos() {
               </div>
             </dl>
             <div className="pagos-account-card__actions">
-              {!pagada && (
-                <button className="pagos-pay-button" type="button" onClick={() => handlePagar(c)} disabled={pagando || c.requiereRegularizacion}>
+              {!pagada && c.requiereRegularizacion && (
+                <button className="pagos-cancel-button" type="button" onClick={() => handleCancelar(c)} disabled={cancelandoKey === key}>
+                  {cancelandoKey === key ? <Loader2 size={14} className="pagos-spin" /> : <X size={14} />}
+                  {cancelandoKey === key ? "Cancelando..." : "Cancelar orden pendiente"}
+                </button>
+              )}
+              {!pagada && !c.requiereRegularizacion && (
+                <button className="pagos-pay-button" type="button" onClick={() => handlePagar(c)} disabled={pagando}>
                   {pagando ? <Loader2 size={14} className="pagos-spin" /> : <CreditCard size={14} />}
                   {pagando ? "Creando..." : `PAGAR ${moneda(aCobrar)}`}
                 </button>
@@ -294,7 +336,7 @@ function AdminPagos() {
           </article>
         );
       })}</div></> : <EmptyState icon={Search} tone="filtered" title="No hay consumos para estos filtros" description="El período consultado no registra reservas utilizadas." action={{ label: "Limpiar filtros", onClick: limpiar }} />}
-    </section></main><FooterAdmin /><DetalleCuenta cuenta={seleccionada} onClose={() => setSeleccionada(null)} onPagar={handlePagar} pagando={seleccionada ? pagandoKey === `${seleccionada.idGarage}-${seleccionada.idSede}-${seleccionada.periodo}` : false} /><ExportarModal abierto={exportarAbierto} cantidad={data.items.length} cargando={exportando} onClose={() => setExportarAbierto(false)} onExport={exportar} /></div>;
+    </section></main><FooterAdmin /><DetalleCuenta cuenta={seleccionada} onClose={() => setSeleccionada(null)} onPagar={handlePagar} pagando={seleccionada ? pagandoKey === `${seleccionada.idGarage}-${seleccionada.idSede}-${seleccionada.periodo}` : false} onCancelar={handleCancelar} cancelando={seleccionada ? cancelandoKey === `${seleccionada.idGarage}-${seleccionada.idSede}-${seleccionada.periodo}` : false} /><ExportarModal abierto={exportarAbierto} cantidad={data.items.length} cargando={exportando} onClose={() => setExportarAbierto(false)} onExport={exportar} /></div>;
 }
 
 export default AdminPagos;

@@ -57,6 +57,18 @@ const PagosVerificar = async (paymentId, contexto = {}) => {
     }
 };
 
+// Libera los consumos de órdenes empresariales que nunca se pagaron. El servidor decide el
+// alcance y libera la orden completa; el cliente solo indica los consumos de la cuenta.
+const PagosCancelarOrdenesEmpresariales = async (consumosIds) => {
+    try {
+        const response = await apiClient.post('/api/payments/ordenes-empresariales/cancelar', { consumosIds }, { _skipToast: true });
+        return { respuesta: true, datos: response.data };
+    } catch (error) {
+        logApiError(error);
+        return { respuesta: false, datos: error.response?.data || { message: error.message }, status: error.response?.status || 0 };
+    }
+};
+
 const PagosBuscar = async (filtros = {}) => {
 
     let returnObject = { respuesta: false, datos: null };
@@ -97,5 +109,6 @@ export {
     PagosCrearPreferencia,
     PagosCrearPreferenciaReserva,
     PagosVerificar,
-    PagosBuscar
+    PagosBuscar,
+    PagosCancelarOrdenesEmpresariales
 };
