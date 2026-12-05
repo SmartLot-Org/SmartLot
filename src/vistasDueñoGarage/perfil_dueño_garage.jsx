@@ -5,8 +5,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import Swal from "sweetalert2";
 import { Z_INDEX } from "../helpers/zIndex";
-import HeaderDueñoGarage from "../componentesDueñoGarage/header_dueño_garage";
-import FooterDueñoGarage from "../componentesDueñoGarage/footer_dueño_garage";
+import LayoutDuenioGarage from "../componentesDueñoGarage/LayoutDuenioGarage";
 import { useAuth } from "../contexts/useAuth";
 import { obtenerSuperadminBackup, eliminarSuperadminBackup, eliminarUsuarioImpersonado } from "../helpers/superadminSession";
 import { clearCache } from "../cache/cacheStore";
@@ -16,7 +15,6 @@ import { GaragesGetAll } from "../servicies/API_Garage";
 import useLiveValidation from "../hooks/useLiveValidation";
 import { guardarCambiosPerfil, mensajeErrorServidor } from "../helpers/perfilGuardado";
 import FieldValidation from "../components/FieldValidation";
-import "./duenio_garage_layout.css";
 import "./perfil_dueño_garage.css";
 
 gsap.registerPlugin(useGSAP);
@@ -340,167 +338,161 @@ export default function PerfilDueñoGarage() {
   const nombreCompleto = `${personalData.nombre} ${personalData.apellido}`.trim();
 
   return (
-    <div className="duenio-garage-page">
-      <HeaderDueñoGarage />
-
-      <main className="duenio-garage-main duenio-garage-main--contained" ref={mainScopeRef}>
-        <div className="duenio-perfil-topbar">
-          <div className="animate-dueño-back">
-            <button
-              className="duenio-back-button has-text"
-              onClick={handleVolverConVerificacion}
-              type="button"
-            >
-              <ArrowLeft size={18} aria-hidden="true" />
-              Volver al panel
-            </button>
-          </div>
-
-          <header className="duenio-perfil-titulos">
-            <span className="duenio-perfil-kicker">Cuenta</span>
-            <h1>{nombreCompleto ? `Perfil de ${nombreCompleto}` : "Mi Perfil"}</h1>
-            <span className="duenio-perfil-badge">
-              <Warehouse size={14} />
-              Dueño de Garage
-            </span>
-          </header>
+    <LayoutDuenioGarage mainRef={mainScopeRef}>
+      <div className="duenio-perfil-topbar">
+        <div className="animate-dueño-back">
+          <button
+            className="duenio-back-button has-text"
+            onClick={handleVolverConVerificacion}
+            type="button"
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+            Volver al panel
+          </button>
         </div>
 
-        <div className="duenio-perfil-statusbar" aria-label="Resumen de tu cuenta">
-          <div>
-            <span>Rol</span>
-            <strong>Dueño de Garage</strong>
-          </div>
-          <div>
-            <span>Garages asociados</span>
-            <strong>{cargandoGarages ? "…" : garagesCount}</strong>
-          </div>
-          <div>
-            <span>Estado</span>
-            <strong className="is-ok">Cuenta activa</strong>
-          </div>
+        <header className="duenio-perfil-titulos">
+          <span className="duenio-perfil-kicker">Cuenta</span>
+          <h1>{nombreCompleto ? `Perfil de ${nombreCompleto}` : "Mi Perfil"}</h1>
+          <span className="duenio-perfil-badge">
+            <Warehouse size={14} />
+            Dueño de Garage
+          </span>
+        </header>
+      </div>
+
+      <div className="duenio-perfil-statusbar" aria-label="Resumen de tu cuenta">
+        <div>
+          <span>Rol</span>
+          <strong>Dueño de Garage</strong>
         </div>
+        <div>
+          <span>Garages asociados</span>
+          <strong>{cargandoGarages ? "…" : garagesCount}</strong>
+        </div>
+        <div>
+          <span>Estado</span>
+          <strong className="is-ok">Cuenta activa</strong>
+        </div>
+      </div>
 
-        <form onSubmit={handleGuardarCambios} className="duenio-perfil-form" noValidate>
-          <section className="duenio-perfil-card">
-            <div className="duenio-perfil-card-header">
-              <div className="duenio-perfil-card-icon">
-                <User size={20} />
-              </div>
-              <h3>Información Personal</h3>
+      <form onSubmit={handleGuardarCambios} className="duenio-perfil-form" noValidate>
+        <section className="duenio-perfil-card">
+          <div className="duenio-perfil-card-header">
+            <div className="duenio-perfil-card-icon">
+              <User size={20} />
             </div>
+            <h3>Información Personal</h3>
+          </div>
 
-            <div className="duenio-perfil-grid">
-              <div className="duenio-perfil-grupo">
-                <label htmlFor="nombre">Nombre</label>
-                <input
-                  type="text"
-                  id="nombre"
-                  className="duenio-perfil-input is-readonly"
-                  value={personalData.nombre || ""}
-                  readOnly
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="duenio-perfil-grupo">
-                <label htmlFor="apellido">Apellido</label>
-                <input
-                  type="text"
-                  id="apellido"
-                  className="duenio-perfil-input is-readonly"
-                  value={personalData.apellido || ""}
-                  readOnly
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="duenio-perfil-grupo duenio-perfil-grupo--full">
-                <label htmlFor="email">Correo Electrónico</label>
-                <input
-                  type="email"
-                  id="email"
-                  className="duenio-perfil-input is-readonly"
-                  value={personalData.email || ""}
-                  readOnly
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
-              </div>
-
-              <div className="duenio-perfil-grupo duenio-perfil-grupo--full">
-                <label htmlFor="telefono">Teléfono</label>
-                <input
-                  type="tel"
-                  id="telefono"
-                  name="telefono"
-                  className="duenio-perfil-input"
-                  value={telefonoField.value}
-                  onChange={telefonoField.onChange}
-                  onBlur={telefonoField.onBlur}
-                  autoComplete="off"
-                />
-                <FieldValidation conditions={buildConditions("telefono")} isTouched={touched.telefono} />
-              </div>
-            </div>
-          </section>
-
-          <section className="duenio-perfil-card">
-            <div className="duenio-perfil-card-header">
-              <div className="duenio-perfil-card-icon duenio-perfil-card-icon--rose">
-                <Lock size={20} />
-              </div>
-              <h3>Cambiar Contraseña</h3>
-            </div>
-
+          <div className="duenio-perfil-grid">
             <div className="duenio-perfil-grupo">
-              <label htmlFor="contraseñaActual">Contraseña actual</label>
+              <label htmlFor="nombre">Nombre</label>
               <input
-                type="password"
-                id="contraseñaActual"
-                name="contraseñaActual"
-                className="duenio-perfil-input"
-                placeholder="Solo si vas a cambiarla"
-                value={contraseñaActualField.value}
-                onChange={contraseñaActualField.onChange}
-                onBlur={contraseñaActualField.onBlur}
-                autoComplete="current-password"
+                type="text"
+                id="nombre"
+                className="duenio-perfil-input is-readonly"
+                value={personalData.nombre || ""}
+                readOnly
+                tabIndex={-1}
+                autoComplete="off"
               />
             </div>
 
             <div className="duenio-perfil-grupo">
-              <label htmlFor="contraseña">Nueva Contraseña</label>
+              <label htmlFor="apellido">Apellido</label>
               <input
-                type="password"
-                id="contraseña"
-                name="contraseña"
-                className="duenio-perfil-input"
-                placeholder="8 caracteres, 2 especiales, 2 números y 2 mayúsculas"
-                value={contraseñaField.value}
-                onChange={contraseñaField.onChange}
-                onBlur={contraseñaField.onBlur}
-                autoComplete="new-password"
+                type="text"
+                id="apellido"
+                className="duenio-perfil-input is-readonly"
+                value={personalData.apellido || ""}
+                readOnly
+                tabIndex={-1}
+                autoComplete="off"
               />
-              <FieldValidation conditions={buildConditions("contraseña")} isTouched={touched.contraseña} />
             </div>
-          </section>
 
-          <div className="duenio-perfil-actions">
-            <button type="submit" className="duenio-perfil-btn-primary" disabled={guardando}>
-              {guardando ? 'Guardando...' : 'Guardar Cambios'}
-            </button>
+            <div className="duenio-perfil-grupo duenio-perfil-grupo--full">
+              <label htmlFor="email">Correo Electrónico</label>
+              <input
+                type="email"
+                id="email"
+                className="duenio-perfil-input is-readonly"
+                value={personalData.email || ""}
+                readOnly
+                tabIndex={-1}
+                autoComplete="off"
+              />
+            </div>
 
-            <button type="button" className="duenio-perfil-btn-danger" onClick={handleCerrarSesion}>
-              <LogOut size={18} />
-              Cerrar Sesión
-            </button>
+            <div className="duenio-perfil-grupo duenio-perfil-grupo--full">
+              <label htmlFor="telefono">Teléfono</label>
+              <input
+                type="tel"
+                id="telefono"
+                name="telefono"
+                className="duenio-perfil-input"
+                value={telefonoField.value}
+                onChange={telefonoField.onChange}
+                onBlur={telefonoField.onBlur}
+                autoComplete="off"
+              />
+              <FieldValidation conditions={buildConditions("telefono")} isTouched={touched.telefono} />
+            </div>
           </div>
-        </form>
-      </main>
+        </section>
 
-      <FooterDueñoGarage />
-    </div>
+        <section className="duenio-perfil-card">
+          <div className="duenio-perfil-card-header">
+            <div className="duenio-perfil-card-icon duenio-perfil-card-icon--rose">
+              <Lock size={20} />
+            </div>
+            <h3>Cambiar Contraseña</h3>
+          </div>
+
+          <div className="duenio-perfil-grupo">
+            <label htmlFor="contraseñaActual">Contraseña actual</label>
+            <input
+              type="password"
+              id="contraseñaActual"
+              name="contraseñaActual"
+              className="duenio-perfil-input"
+              placeholder="Solo si vas a cambiarla"
+              value={contraseñaActualField.value}
+              onChange={contraseñaActualField.onChange}
+              onBlur={contraseñaActualField.onBlur}
+              autoComplete="current-password"
+            />
+          </div>
+
+          <div className="duenio-perfil-grupo">
+            <label htmlFor="contraseña">Nueva Contraseña</label>
+            <input
+              type="password"
+              id="contraseña"
+              name="contraseña"
+              className="duenio-perfil-input"
+              placeholder="8 caracteres, 2 especiales, 2 números y 2 mayúsculas"
+              value={contraseñaField.value}
+              onChange={contraseñaField.onChange}
+              onBlur={contraseñaField.onBlur}
+              autoComplete="new-password"
+            />
+            <FieldValidation conditions={buildConditions("contraseña")} isTouched={touched.contraseña} />
+          </div>
+        </section>
+
+        <div className="duenio-perfil-actions">
+          <button type="submit" className="duenio-perfil-btn-primary" disabled={guardando}>
+            {guardando ? 'Guardando...' : 'Guardar Cambios'}
+          </button>
+
+          <button type="button" className="duenio-perfil-btn-danger" onClick={handleCerrarSesion}>
+            <LogOut size={18} />
+            Cerrar Sesión
+          </button>
+        </div>
+      </form>
+    </LayoutDuenioGarage>
   );
 }

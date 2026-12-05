@@ -40,6 +40,7 @@ const AgregarAdminSede = lazy(() => import("./vistasAdmin/agregar_admin_sede"));
 
 // Vistas Dueño de Garage
 const DuenioGarageDashboard = lazy(() => import("./vistasDueñoGarage/duenio_garage_dashboard"));
+const MisGaragesDueño = lazy(() => import("./vistasDueñoGarage/mis_garages_dueño"));
 const CrearGarageDueño = lazy(() => import("./vistasDueñoGarage/crear_garage_dueño"));
 const TratosEmpresaGarage = lazy(() => import("./vistasDueñoGarage/tratos_empresa_garage"));
 const EditarGarageDueño = lazy(() => import("./vistasDueñoGarage/editar_garage_dueño"));
@@ -229,6 +230,7 @@ function AppRoutes() {
             <DuenioGarageDashboard />
           </ProtectedRoute>
         } />
+        <Route path="/duenio-garage/garages" element={<ProtectedRoute allowedRoles={["dueño_garage"]} usuario={usuario}><MisGaragesDueño /></ProtectedRoute>} />
         <Route path="/duenio-garage/crear-garage" element={
           <ProtectedRoute allowedRoles={["dueño_garage"]} usuario={usuario}>
             <CrearGarageDueño />

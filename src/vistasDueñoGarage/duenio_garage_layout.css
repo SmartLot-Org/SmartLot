@@ -1,3 +1,7 @@
+/* Armazón de todas las vistas del dueño de garage (LayoutDuenioGarage).
+   Es la única fuente del espaciado lateral del perfil: ninguna vista define
+   padding ni margen lateral propio en su contenedor de página. */
+
 .duenio-garage-page {
   --duenio-ink: #1e293b;
   --duenio-muted: #64748b;
@@ -14,12 +18,23 @@
   box-sizing: border-box;
 }
 
+/* Misma regla que los paneles de admin de empresa (.admin-dashboard,
+   .gestion-garages, .pagos-main, .envoltorio-contenido): ancho completo y 4 %
+   del ancho a cada lado, con piso de 16px en celular (el de gestión de
+   usuarios a ≤768px). En px para no depender de la raíz de 18/16px. */
 .duenio-garage-main {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 1.5rem clamp(1.5rem, 4vw, 3rem) calc(90px + 2rem);
+  padding-block: 24px calc(90px + 32px); /* abajo: alto del footer fijo + aire */
+  padding-inline: max(16px, 4%);
   box-sizing: border-box;
+}
+
+@media (max-width: 560px) {
+  .duenio-garage-main {
+    padding-bottom: calc(72px + 24px);
+  }
 }
 
 .duenio-back-button:focus-visible {
@@ -63,16 +78,4 @@
   gap: 0.45rem;
   font-weight: 800;
   font-size: 0.9rem;
-}
-
-@media (max-width: 560px) {
-  .duenio-garage-main {
-    padding: 1.5rem 1.5rem calc(72px + 1.5rem);
-  }
-}
-
-.duenio-garage-main--contained {
-  max-width: 1440px;
-  margin-inline: auto;
-  padding-inline: clamp(16px, 4vw, 48px);
 }

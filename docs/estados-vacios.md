@@ -70,11 +70,11 @@ ANOTACIONES MIAS: NO DEBE NUNCA MOSTRARSE A UN ADMIN CON SEDE QUE NI SIQUIERA EL
 
 | Pantalla (ruta) | Dónde aparece | Cómo verlo | Botón | Redirección / acción |
 |---|---|---|---|---|
-| `/duenio-garage/dashboard` | Tab "Activos" | Dueño sin garages activos | **Crear primer garage** | `/duenio-garage/crear-garage` |
-| `/duenio-garage/dashboard` | Tab "Borrador" | Sin garages en borrador | **Ver garages activos** | Cambia al tab "Activos" |
+| `/duenio-garage/garages` | Tab "Activos" | Dueño sin garages activos | **Crear primer garage** | `/duenio-garage/crear-garage` |
+| `/duenio-garage/garages` | Tab "Borrador" | Sin garages en borrador | **Ver garages activos** | Cambia al tab "Activos" |
 | `/duenio-garage/tratos` | Solicitudes pendientes | Sin solicitudes de empresas | — | Informativo |
 | `/duenio-garage/tratos` | Solicitudes de cambio | Sin solicitudes de modificación | — | Informativo |
-| `/duenio-garage/tratos` | Tratos vigentes | Sin acuerdos activos | **Ver mis garages** | `/duenio-garage/dashboard` |
+| `/duenio-garage/tratos` | Tratos vigentes | Sin acuerdos activos | **Ver mis garages** | `/duenio-garage/garages` |
 | `/duenio-garage/cuentas-por-cobrar` | Consumos | Filtros sin resultados | **Limpiar filtros** | Resetea búsqueda y garage |
 
 ---

@@ -125,7 +125,8 @@ Fuente: `src/App.jsx`. Al agregar rutas, actualizar esta tabla en el mismo cambi
 
 | Ruta | Vista |
 |---|---|
-| `/duenio-garage/dashboard` | `vistasDueñoGarage/duenio_garage_dashboard.jsx` |
+| `/duenio-garage/dashboard` | `vistasDueñoGarage/duenio_garage_dashboard.jsx` (inicio con acciones rápidas, `componentesCompartidos/AccionesRapidas.jsx`) |
+| `/duenio-garage/garages` | `vistasDueñoGarage/mis_garages_dueño.jsx` (garages activos y en borrador) |
 | `/duenio-garage/crear-garage` | `vistasDueñoGarage/crear_garage_dueño.jsx` |
 | `/duenio-garage/tratos` | `vistasDueñoGarage/tratos_empresa_garage.jsx` |
 | `/duenio-garage/garage/:id/editar` | `vistasDueñoGarage/editar_garage_dueño.jsx` |

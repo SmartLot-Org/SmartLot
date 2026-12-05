@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import Swal from 'sweetalert2';
-import HeaderDueñoGarage from '../componentesDueñoGarage/header_dueño_garage';
-import FooterDueñoGarage from '../componentesDueñoGarage/footer_dueño_garage';
+import LayoutDuenioGarage from '../componentesDueñoGarage/LayoutDuenioGarage';
 import FormularioPreciosGarage from '../componentesCompartidos/FormularioPreciosGarage';
 import { SkeletonFormularioGarage } from '../componentesDueñoGarage/skeleton_admin_garage';
 import FormularioZona from '../componentesAdmin/formulario_zona';
@@ -113,7 +112,7 @@ export default function EditarGarageDueño() {
       });
       if (!result.isConfirmed) return;
     }
-    navigate('/duenio-garage/dashboard');
+    navigate('/duenio-garage/garages');
   };
 
   const save = async () => {
@@ -142,8 +141,8 @@ export default function EditarGarageDueño() {
     } catch (err) { setError(err.message); } finally { setSaving(false); }
   };
 
-  return <div className="duenio-garage-page"><HeaderDueñoGarage /><main className="duenio-garage-main"><div className="duenio-form-wrap">
-    <button type="button" className="duenio-back-button" onClick={volverADashboard} aria-label="Volver al panel del dueño"><ArrowLeft size={20} /></button>
+  return <LayoutDuenioGarage><div className="duenio-form-wrap">
+    <button type="button" className="duenio-back-button" onClick={volverADashboard} aria-label="Volver a mis garages"><ArrowLeft size={20} /></button>
     <section className="duenio-section-head left"><span>Garage propio</span><h1>Editar garage</h1><p>Las ocupaciones se administran desde los flujos operativos y no pueden editarse aquí.</p></section>
     {loading && <SkeletonFormularioGarage />}{error && <p className="duenio-feedback error">{error}</p>}
     {form && <fieldset className="duenio-garage-fields" disabled={saving}>
@@ -152,5 +151,5 @@ export default function EditarGarageDueño() {
       <FormularioPreciosGarage values={form} onChange={change} disabled={saving} />
     </fieldset>}
     {form && <div className="duenio-form-actions"><button onClick={save} disabled={saving}>{saving ? 'Guardando...' : 'Guardar cambios'}</button><button className="secondary" onClick={volverADashboard} disabled={saving}>Cancelar</button></div>}
-  </div></main><FooterDueñoGarage /></div>;
+  </div></LayoutDuenioGarage>;
 }

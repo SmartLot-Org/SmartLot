@@ -1,0 +1,244 @@
+/* Inicio con acciones rápidas (admin de empresa y dueño de garage).
+   Estilos movidos desde vistasAdmin/admin_dashboard.css sin cambiar el aspecto. */
+
+/* ENCABEZADO */
+.acciones-rapidas-header h1 {
+  margin-bottom: 6px; /* el margen superior sale del h1 global, igual que antes */
+  font-weight: 700;
+  text-align: left;
+  font-size: 26px;
+  color: #191C1E;
+}
+
+.acciones-rapidas-header p {
+  margin: 0;
+  padding-bottom: 16px;
+  text-align: left;
+  color: #4A5568;
+}
+
+/* GRID DE CARDS */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  width: 100%;
+}
+
+/* CARD (BENTO) — es un <button>: se resetean los estilos nativos */
+.dashboard-card {
+  background: #DBEAFE;
+  border-radius: 18px;
+  padding: 22px;
+  cursor: pointer;
+  position: relative; /* posiciona el ícono de fondo */
+  overflow: hidden;   /* recorta el ícono gigante cuando escala */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: 100%;
+  height: 146px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  outline: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.dashboard-card:focus-visible {
+  outline: 2px solid var(--color-brand-blue);
+  outline-offset: 3px;
+}
+
+/* ICONO SUPERIOR IZQUIERDO */
+.dashboard-icon {
+  width: 42px;
+  height: 42px;
+  background: #ffffff;
+  color: grey;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.06);
+}
+
+.dashboard-card-content {
+  display: block;
+  margin-top: auto; /* empuja el texto al pie de la tarjeta */
+  position: relative;
+  z-index: 2;       /* el texto queda sobre el ícono de fondo */
+}
+
+/* TITULO CARD */
+.dashboard-card-title {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1E293B;
+}
+
+/* DESCRIPCION */
+.dashboard-card-desc {
+  display: block;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--color-brand-muted); /* #64748B daba 3.9:1 sobre el fondo de la tarjeta; este da 6.2:1 (AA) */
+  line-height: 1.4;
+}
+
+/* ICONO GIGANTE AL LADO DERECHO (marca de agua) */
+.dashboard-icon-bg {
+  position: absolute;
+  right: -12px;
+  bottom: -16px;
+  color: #1E293B;
+  opacity: 0.08;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: center bottom;
+}
+
+.dashboard-icon-bg svg {
+  width: 104px !important;
+  height: 104px !important;
+  stroke-width: 1.2px;
+}
+
+/* SKELETON */
+.dashboard-header-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.dashboard-card-skeleton {
+  cursor: default;
+  pointer-events: none;
+  background: #dbeafe;
+}
+
+.dashboard-skeleton-line,
+.dashboard-skeleton-icon,
+.dashboard-skeleton-bg-icon {
+  position: relative;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+
+.dashboard-skeleton-line::after,
+.dashboard-skeleton-icon::after,
+.dashboard-skeleton-bg-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: dashboard-skeleton-shimmer 1.35s infinite;
+}
+
+.dashboard-skeleton-line {
+  display: block;
+  border-radius: 999px;
+}
+
+.dashboard-skeleton-title {
+  width: min(260px, 70%);
+  height: 32px;
+  border-radius: 12px;
+}
+
+.dashboard-skeleton-subtitle {
+  width: min(420px, 92%);
+  height: 16px;
+}
+
+.dashboard-skeleton-icon {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.dashboard-skeleton-card-title {
+  width: 58%;
+  height: 20px;
+  margin-bottom: 10px;
+}
+
+.dashboard-skeleton-card-text {
+  width: 78%;
+  height: 14px;
+}
+
+.dashboard-skeleton-bg-icon {
+  position: absolute;
+  right: -12px;
+  bottom: -16px;
+  width: 104px;
+  height: 104px;
+  border-radius: 28px;
+  opacity: 0.2;
+  background: #c7d2fe;
+}
+
+@keyframes dashboard-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-skeleton-line::after,
+  .dashboard-skeleton-icon::after,
+  .dashboard-skeleton-bg-icon::after {
+    animation: none;
+  }
+}
+
+/* ESCRITORIO */
+@media (min-width: 768px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .acciones-rapidas-header h1 {
+    font-size: 32px;
+  }
+
+  .dashboard-card {
+    padding: 26px;
+    height: 180px;
+  }
+
+  .dashboard-icon-bg {
+    right: -8px;
+    bottom: -12px;
+  }
+
+  .dashboard-icon-bg svg {
+    width: 116px !important;
+    height: 116px !important;
+  }
+
+  .dashboard-skeleton-title {
+    height: 38px;
+  }
+
+  .dashboard-skeleton-bg-icon {
+    right: -8px;
+    bottom: -12px;
+    width: 116px;
+    height: 116px;
+  }
+}

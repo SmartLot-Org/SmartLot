@@ -1,4 +1,4 @@
-import { Building2, CirclePlus, ClipboardList, HandCoins, UserRound } from "lucide-react";
+import { CarFront, ClipboardList, HandCoins, House, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useFooterCompacto } from "../hooks/useFooterCompacto";
@@ -8,8 +8,8 @@ import "./footer_dueño_garage.css";
 const FOOTER_STORAGE_KEY = "smartlot-footer-duenio-garage-active-index";
 
 const ITEMS = [
-  { label: "Garages", path: "/duenio-garage/dashboard", icon: <Building2 size={24} /> },
-  { label: "Crear", path: "/duenio-garage/crear-garage", icon: <CirclePlus size={24} /> },
+  { label: "Inicio", path: "/duenio-garage/dashboard", icon: <House size={24} /> },
+  { label: "Garages", path: "/duenio-garage/garages", icon: <CarFront size={24} /> },
   { label: "Tratos", path: "/duenio-garage/tratos", icon: <ClipboardList size={24} /> },
   { label: "Por cobrar", path: "/duenio-garage/cuentas-por-cobrar", icon: <HandCoins size={24} /> },
   { label: "Perfil", path: "/duenio-garage/perfil", icon: <UserRound size={24} /> },

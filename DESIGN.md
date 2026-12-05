@@ -208,7 +208,7 @@ Un solo acento cromático sobre una base neutra fría; los estados usan semánti
 Modelo **mobile-first** con retícula base de 4px.
 
 - **Páginas Plano (home y `/para-garages`)**: el dibujo queda fijo detrás y el texto va en una nota opaca de hasta 480px, a la izquierda en horizontal y abajo en vertical; en 390 × 844 la nota ocupa como mucho el 60 % del alto. Cada sección mide su `weight` en pantallas. Medidas en px sobre retícula de 4. Las dos páginas comparten el armazón (`ui/PaginaPlano.jsx`) y `inmersiva.css`; `/para-garages` suma lo suyo en `inmersiva/garages.css`.
-- **Paneles de producto**: ancho completo con padding `40px 4%` (`.envoltorio-contenido`, `.admin-dashboard`, `.gestion-garages-container`).
+- **Paneles de producto**: ancho completo con padding `40px 4%` (`.envoltorio-contenido`, `.admin-dashboard`, `.gestion-garages-container`). El dueño de garage aplica la misma regla en un solo lugar: `componentesDueñoGarage/LayoutDuenioGarage.jsx` con `padding-inline: max(16px, 4%)` (`duenio_garage_layout.css`); ninguna vista del perfil define su propio padding lateral. Los formularios centran su columna de 800px dentro de ese gutter, como los de admin.
 - **Ritmo espacial**: 4 / 8 / 16 / 24 / 32px para gaps y separaciones.
 - **Breakpoints**: los de Tailwind (sm 640, md 768, lg 1024, xl 1280); el corte tipográfico documentado es 1024px.
 - **Tablas y contenido ancho**: overflow horizontal explícito en móvil; nunca romper el layout de la página. En las notas del plano, la tabla entra entera en 390px, sin scroll horizontal.
