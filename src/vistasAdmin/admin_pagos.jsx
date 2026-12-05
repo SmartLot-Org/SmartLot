@@ -209,9 +209,9 @@ function AdminPagos() {
     try {
       const consumosIds = cuenta.movimientos.filter((m) => !m.pagado).map((m) => m.idConsumo);
       const backUrls = {
-        success: `${window.location.origin}/admin/pagos`,
-        failure: `${window.location.origin}/admin/pagos`,
-        pending: `${window.location.origin}/admin/pagos`,
+        success: `${window.location.origin}/admin_pagos`,
+        failure: `${window.location.origin}/admin_pagos`,
+        pending: `${window.location.origin}/admin_pagos`,
       };
       const res = await PagosCrearPreferencia({ consumosIds, periodo: cuenta.periodo, idGarage: cuenta.idGarage, idSede: cuenta.idSede, backUrls });
       if (!res.respuesta) {

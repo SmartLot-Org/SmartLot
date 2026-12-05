@@ -147,6 +147,14 @@ const mismasFechasReserva = (a, b) => {
   return tiempoA !== null && tiempoB !== null && Math.abs(tiempoA - tiempoB) < 1000;
 };
 
+// Datos que el servidor devuelve al crear una reserva pendiente de pago: id,
+// importe y retención. Null si la respuesta no trae un ID usable.
+const leerReservaPendiente = (datos) => {
+  const id = Number(datos?.id ?? datos?.id_reserva);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  return { id, importe: Number(datos.importe_estimado), estado: datos.estado_reserva, retencion: datos.retencion_pago_hasta ?? null };
+};
+
 const NuevaReservaSkeleton = () => (
   <div className="reserva-skeleton-card" aria-label="Cargando formulario de reserva">
     <div className="reserva-skeleton-field">
@@ -332,6 +340,23 @@ const NuevaReserva = () => {
       setLoading(false);
       setConsultandoDisponibilidad(false);
 
+      // La consulta anticipó cupo corporativo, pero el servidor dejó la reserva
+      // retenida para pagar: se cobra el importe que informa el servidor y no
+      // se muestra como creada y confirmada.
+      const reservaCreada = resultado.datos?.data ?? resultado.datos?.reserva ?? resultado.datos;
+      if (reservaCreada?.estado_reserva === "pendiente_pago") {
+        const pendiente = leerReservaPendiente(reservaCreada);
+        if (!pendiente) {
+          setMensaje({ tipo: "error", texto: "La reserva se creó, pero el servidor no devolvió su ID. Revisá tus reservas antes de intentar de nuevo." });
+          return;
+        }
+        setReservaPendientePago(pendiente);
+        setDisponibilidad({ hay_cupo_corporativo: false, hay_cupo_pago: true, lugares_pagos_disponibles: 1, precio: pendiente.importe, requierePago: true });
+        setErrorPago("");
+        setModalPagoAbierto(true);
+        return;
+      }
+
       Swal.fire({
         icon: "success",
         title: "¡Reserva creada con éxito!",
@@ -490,13 +515,11 @@ const NuevaReserva = () => {
           dia: reservaPendiente.dia,
         });
         if (creada.respuesta) {
-          const datos = creada.datos?.data ?? creada.datos?.reserva ?? creada.datos;
-          const id = Number(datos?.id ?? datos?.id_reserva);
-          if (!Number.isInteger(id) || id <= 0) {
+          reserva = leerReservaPendiente(creada.datos?.data ?? creada.datos?.reserva ?? creada.datos);
+          if (!reserva) {
             setErrorPago("La reserva se creó, pero el servidor no devolvió su ID. Revisá tus reservas antes de intentar de nuevo.");
             return;
           }
-          reserva = { id, importe: Number(datos.importe_estimado), estado: datos.estado_reserva, retencion: datos.retencion_pago_hasta ?? null };
           setReservaPendientePago(reserva);
         } else {
           const reutilizada = await buscarRetencionVigente();
